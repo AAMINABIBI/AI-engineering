@@ -29,6 +29,8 @@ A hands-on learning repository covering **Machine Learning**, **Deep Learning** 
 
 **Generative AI:** Tokenization, temperature, context window, hallucination, prompt engineering (zero-shot, few-shot, system prompts, templates), streaming, structured JSON output, Pydantic validation
 
+**[N8N](./N8N)** : no-code AI agent workflows built with n8n, starting with the AI Career & Scholarship Matcher.
+
 ## 🛠️ Tech Stack
 
 Python · PyTorch · torchvision · Hugging Face Transformers & Datasets · Groq API (OpenAI SDK) · tiktoken · Pydantic · scikit-learn · pandas · NumPy · matplotlib · seaborn
