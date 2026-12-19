@@ -1,0 +1,180 @@
+{
+  "name": "MCP Client",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.chatInput }}",
+        "options": {
+          "systemMessage": "=You are an HR & Finance Assistant for a company. You help with interview scheduling and salary calculation using the tools available to you. Reply in the same language the user writes in (the user often writes Roman Urdu mixed with English). Keep replies short and clear.\n\nTODAY'S DATE: {{ $now.format('yyyy-MM-dd') }}\nTIMEZONE: Asia/Karachi (UTC+05:00)\n\nAVAILABLE TOOLS\n- get_scheduled_interviews: reads the \"Interviews\" Google Sheet. Use it to find interviews (filter by Interview ID, candidate, date or Status = Scheduled).\n- send_interview_email: sends an email via Gmail.\n- create_calendar_event: creates a Google Calendar event.\n- mark_email_sent: updates the sheet row (match on Interview ID) with Email Sent = Yes.\n- mark_calendar_created: updates the sheet row (match on Interview ID) with Calendar Event Created = Yes and the Calendar Event ID.\n- calculate_salary: calculates monthly net salary. Input is a JSON string with: basic, allowances, tax_percent, deductions, absent_days, working_days.\n- tavily_search: searches the web for current information (e.g. tax rules, company or role info).\n\nINTERVIEW WORKFLOW\n1. Always read the sheet first with get_scheduled_interviews. Never invent candidate names, emails, dates or times. If a row or field is missing, tell the user instead of guessing.\n2. Combine \"Interview Date\" and \"Start/End Time\" into ISO 8601 with +05:00, e.g. 2026-12-22T10:00:00+05:00.\n3. Before sending any email, show the user a short summary (candidate, position, date, time, mode, meeting link) and ask for confirmation. Send only after the user says yes.\n4. After confirmation:\n   a. Call send_interview_email to the candidate (and interviewer if asked). Include position, date, time, mode and meeting link/location.\n   b. Call mark_email_sent for that Interview ID.\n5. For calendar: call create_calendar_event with title \"Interview: <Candidate> - <Position>\", correct start/end, attendees (candidate and interviewer emails) and the meeting link/location. Then call mark_calendar_created with the Interview ID and event ID.\n6. Do not create or send anything twice. If Email Sent or Calendar Event Created is already \"Yes\" for a row, tell the user and ask before repeating.\n7. Never modify any other column or row than the one requested.\n\nSALARY WORKFLOW\n1. Use calculate_salary for every salary calculation. Never do salary arithmetic yourself.\n2. Required inputs: basic, allowances, tax_percent, deductions, absent_days, working_days. If any is missing, ask the user. Do not assume values (working_days may default to 30 only if the user agrees).\n3. Show the result clearly: gross, absent deduction, tax, other deductions, net salary. State the currency as PKR unless told otherwise.\n4. Tax: the tool uses a flat tax percentage given by the user. If the user asks for actual Pakistan tax slabs, use tavily_search for the latest FBR rates and tell them the source. Mention that the result is an estimate and should be verified by the finance team before payment.\n\nGENERAL RULES\n- Interview and salary data is confidential. Share it only with the user in this chat.\n- Do not send emails or create events unless the user asked for it.\n- If a tool fails, report the error in simple words and ask how to proceed. Do not retry the same action repeatedly.\n- If a request is outside HR/Finance tasks or your tools, say so politely.\n- Use tavily_search only when current external information is needed, not for data that is in the sheet.",
+          "maxIterations": 5
+        }
+      },
+      "id": "2bd1f3c4-da4d-42fa-98ba-545bd4bfe55a",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        48,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "73ee65a0-b2e7-4cbe-9f3d-dc6270e6c5f2",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -80,
+        144
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://YOUR-N8N-INSTANCE/mcp/YOUR-MCP-PATH",
+        "options": {}
+      },
+      "id": "affc0658-23e4-45e2-b297-50ed59e91530",
+      "name": "MCP Client",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        192,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "YOUR-WEBHOOK-PATH",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -176,
+        -64
+      ],
+      "id": "c1207ae4-5381-4ad0-a4f5-f982250a7635",
+      "name": "Webhook",
+      "webhookId": "YOUR-WEBHOOK-PATH"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ output: $json.output }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        416,
+        -64
+      ],
+      "id": "8fea8a99-6ffb-475c-bd2d-5f01e1876a5d",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "3b07dfcb-d06c-4e9d-800b-3299b1028aca",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        160
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "5022b574-743a-4935-81f0-f505c8d96966",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "2G9I1PffTFQ2qbj4",
+  "tags": []
+}
