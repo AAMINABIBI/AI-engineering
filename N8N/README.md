@@ -8,6 +8,8 @@ This folder contains AI agent workflows I built with [n8n](https://n8n.io), a no
 |---|---|
 | [AI Career & Scholarship Matcher](./Career-Scholarship-Matcher) | Reads a resume, finds matching jobs, internships and scholarships on the web, scores them, saves them to Google Sheets and emails a digest. |
 
+- [HR & Finance Assistant (MCP)](./HR-Finance-Assistant-MCP): n8n MCP Server + Client agent for interview scheduling and salary calculation
+
 More workflows will be added here.
 
 ## How to use a workflow
