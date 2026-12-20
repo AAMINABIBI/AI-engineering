@@ -2,8 +2,8 @@
 
 An AI agent that handles interview scheduling, salary calculation and company policy questions through chat. An n8n **MCP Server** exposes the tools, a Gemini-powered agent in a second workflow (the **MCP Client**) decides which tool to call, and a **RAG** layer lets the agent answer policy questions from an approved PDF, with sources.
 
-**Live demo:** aaminahrportal.ai.studio
-**LinkedIn post:** Project write-up
+- **Live demo:** [aaminahrportal.ai.studio](https://aaminahrportal.ai.studio)
+- **LinkedIn post:** [Project write-up](PASTE_YOUR_LINKEDIN_POST_URL_HERE)
 
 > Prototype. The demo uses sample data and a fictional company policy document only.
 
@@ -36,8 +36,8 @@ Google Drive PDF -> Extract text -> Split into sections + metadata -> Gemini emb
 |---|---|
 | `mcp-server-workflow.json` | MCP Server Trigger that exposes all tools, including the RAG retrieval tool |
 | `mcp-client-workflow.json` | Webhook, AI Agent, Simple Memory and MCP Client, with the system prompt and RAG rules |
-| `rag/rag-ingestion-workflow.json` | Reads the policy PDF from Google Drive, creates embeddings and stores them |
-| `rag/HR_Finance_Policy_Handbook_2026.pdf` | Sample knowledge base (fictional company policies) |
+| `rag-ingestion-workflow.json` | Reads the policy PDF from Google Drive, creates embeddings and stores them |
+| `HR_Finance_Policy_Handbook_2026.pdf` | Sample knowledge base (fictional company policies) |
 
 ## Tools
 
@@ -54,9 +54,8 @@ Google Drive PDF -> Extract text -> Split into sections + metadata -> Gemini emb
 
 ## RAG design
 
-**Knowledge base:** `HR_Finance_Policy_Handbook_2026.pdf` with 5 policies (leave, attendance, interview guidelines, payroll and deductions, expense reimbursement), stored in Google Drive.
-
-**Structured chunking:** a Code node splits the extracted text by section heading (23 sections) and attaches metadata to each one.
+- **Knowledge base:** `HR_Finance_Policy_Handbook_2026.pdf` with 5 policies (leave, attendance, interview guidelines, payroll and deductions, expense reimbursement), stored in Google Drive.
+- **Structured chunking:** a Code node splits the extracted text by section heading (23 sections) and attaches metadata to each one.
 
 | Metadata field | Example |
 |---|---|
@@ -67,9 +66,9 @@ Google Drive PDF -> Extract text -> Split into sections + metadata -> Gemini emb
 | `version` | 2026-v1 |
 | `section` | 1.2 Casual leave |
 
-**Embeddings:** Google Gemini embedding model (the same model is used for ingestion and retrieval).
-**Vector store:** n8n Simple Vector Store (in memory) with memory key `hr_policies_2026`, retrieving the top 4 chunks. For production, replace this one node with Pinecone, Supabase (pgvector) or Qdrant.
-**Answer rules (in the agent system prompt):** answer only from the retrieved text, end with a Sources list (title, section, version), and say "not found" when the documents do not cover the question.
+- **Embeddings:** Google Gemini embedding model (the same model is used for ingestion and retrieval).
+- **Vector store:** n8n Simple Vector Store (in memory) with memory key `hr_policies_2026`, retrieving the top 4 chunks. For production, replace this one node with Pinecone, Supabase (pgvector) or Qdrant.
+- **Answer rules (in the agent system prompt):** answer only from the retrieved text, end with a Sources list (title, section, version), and say "not found" when the documents do not cover the question.
 
 ### RAG test questions
 
@@ -99,7 +98,7 @@ Create a sheet named `Interviews` with these columns:
 
 ## Setup
 
-1. **RAG ingestion first.** Upload `rag/HR_Finance_Policy_Handbook_2026.pdf` to Google Drive. Import `rag/rag-ingestion-workflow.json`, connect Google Drive and Google Gemini credentials, set the file ID in the Download node, and execute the workflow. Check that the Code node returns 23 items and the vector store node succeeds.
+1. **RAG ingestion first.** Upload `HR_Finance_Policy_Handbook_2026.pdf` to Google Drive. Import `rag-ingestion-workflow.json`, connect Google Drive and Google Gemini credentials, set the file ID in the Download node, and execute the workflow. Check that the Code node returns 23 items and the vector store node succeeds.
 2. Import `mcp-server-workflow.json` and connect your credentials: Google Sheets, Gmail, Google Calendar, Google Gemini (for the embeddings node) and a Tavily header-auth credential (`Authorization: Bearer <key>`).
 3. Replace the placeholders `YOUR_GOOGLE_SHEET_ID` and `YOUR_CALENDAR_EMAIL@gmail.com`. In the `search_hr_finance_policies` node select the memory key `hr_policies_2026`. Use the same embedding model as in the ingestion workflow. Activate the workflow and copy its production MCP URL.
 4. Import `mcp-client-workflow.json`, connect a Google Gemini credential, and paste the MCP URL into the MCP Client node (`endpointUrl`).
