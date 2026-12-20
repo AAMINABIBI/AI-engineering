@@ -1,0 +1,260 @@
+{
+  "name": "RAG Ingestion",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e1e55492-75e4-4cb7-9482-ebd6c737c8cd",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1laCuBPs4REnyUgoNQBEsQlo1l1bXHd6r",
+          "mode": "id"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "5581577c-34e2-4192-8119-3f80f9f60620",
+      "name": "Download Policy PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        208
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "3sCHANTUlheQkQJ5",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "22e8d407-77b8-487f-9257-8a2b202d4e2c",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.text;\n\nconst docs = {\n  'HR-POL-001':  { title: 'Leave Policy 2026', department: 'HR', doc_type: 'policy' },\n  'HR-POL-002':  { title: 'Attendance and Late Arrival Policy 2026', department: 'HR', doc_type: 'policy' },\n  'HR-GDL-003':  { title: 'Interview Process Guidelines 2026', department: 'HR', doc_type: 'guideline' },\n  'FIN-POL-001': { title: 'Payroll and Salary Deduction Policy 2026', department: 'Finance', doc_type: 'policy' },\n  'FIN-POL-002': { title: 'Expense Reimbursement Policy 2026', department: 'Finance', doc_type: 'policy' },\n};\n\nconst lines = text.split('\\n').map(l => l.trim()).filter(Boolean);\nlet cur = null, section = '', buf = [], out = [];\n\nconst flush = () => {\n  if (cur && section && buf.length) {\n    const d = docs[cur];\n    out.push({ json: {\n      text: `${d.title} > ${section}: ${buf.join(' ')}`,\n      doc_id: cur, title: d.title, department: d.department, doc_type: d.doc_type,\n      version: '2026-v1', section, source: 'HR_Finance_Policy_Handbook_2026.pdf',\n    }});\n  }\n  buf = [];\n};\n\nfor (const l of lines) {\n  if (/sample document/.test(l) || /^End of document/.test(l)) continue;\n  const top = l.match(/^\\d+\\.\\s.*\\(([A-Z]+-[A-Z]+-\\d+)\\)$/);\n  const sub = l.match(/^(\\d+\\.\\d+)\\s+([A-Z][^.]{2,60})$/);\n  if (top && docs[top[1]]) { flush(); cur = top[1]; section = ''; continue; }\n  if (sub && cur) { flush(); section = `${sub[1]} ${sub[2]}`; continue; }\n  if (cur && section) buf.push(l);\n}\nflush();\nreturn out;"
+      },
+      "id": "155416be-4408-4abf-b4a6-b3f8031704dd",
+      "name": "Split Into Sections",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "hr_policies_2026"
+        },
+        "clearStore": true
+      },
+      "id": "672a012a-92db-468b-92bc-7abe60160d18",
+      "name": "Store Policy Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        928,
+        208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b8b321a4-53f8-4885-85bc-7ece801d7237",
+      "name": "Gemini Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        896,
+        432
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9aiqE64rEoptLrBD",
+          "name": "Google Gemini(PaLM) Api account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "doc_id",
+                "value": "={{ $json.doc_id }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              },
+              {
+                "name": "department",
+                "value": "={{ $json.department }}"
+              },
+              {
+                "name": "doc_type",
+                "value": "={{ $json.doc_type }}"
+              },
+              {
+                "name": "version",
+                "value": "={{ $json.version }}"
+              },
+              {
+                "name": "section",
+                "value": "={{ $json.section }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "161c1604-230e-41a2-a2ca-5d0a3333ec68",
+      "name": "Policy Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 900,
+        "chunkOverlap": 120,
+        "options": {}
+      },
+      "id": "18ccc2cc-10af-45b3-a02f-76db70aafcd3",
+      "name": "Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        640
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download Policy PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Policy PDF": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Split Into Sections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Into Sections": {
+      "main": [
+        [
+          {
+            "node": "Store Policy Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store Policy Embeddings",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Policy Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store Policy Embeddings",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Policy Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "afbaad6f-8e08-4a6c-b325-0a3749ab0d62",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "afdef1895e776afb5b54ad4644e3c44f3bc747dceec7a85223894049de9ef338"
+  },
+  "nodeGroups": [],
+  "id": "pMq0EADzMX5JetcB",
+  "tags": []
+}
