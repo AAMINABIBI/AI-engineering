@@ -1,0 +1,231 @@
+{
+  "name": "DeployGuard AI – API Monitoring",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "c30fa19d-d7b6-460f-adc2-78a56b116ea7",
+      "name": "Every Hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://lifetime-tape-height-burton.trycloudflare.com/health",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "1b01838a-8da7-478a-96a9-fe97fa9cd8cd",
+      "name": "Check FastAPI Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst code = Number(j.statusCode);\nconst healthy = !j.error && code >= 200 && code < 300;\nconst sd = $getWorkflowStaticData('global');\nconst wasDown = sd.down === true;\nlet notify = false, event = 'healthy';\nif (!healthy && !wasDown) { notify = true; event = 'outage_started'; sd.down = true; sd.since = new Date().toISOString(); }\nelse if (!healthy && wasDown) { event = 'outage_ongoing'; }\nelse if (healthy && wasDown) { notify = true; event = 'recovered'; sd.down = false; }\nconst detail = healthy ? 'HTTP ' + code : (j.error ? (j.error.message || JSON.stringify(j.error)) : 'HTTP ' + (j.statusCode || 'no response'));\nreturn [{ json: { Timestamp: new Date().toISOString(), Status: healthy ? 'healthy' : 'unavailable', Detail: detail, Event: event, notify, outage_since: sd.since || '' } }];"
+      },
+      "id": "2ca3acf0-6327-42fa-b54a-eb09e21b44ec",
+      "name": "Evaluate Health and Outage State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0",
+          "mode": "list",
+          "cachedResultName": "DeployGuard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "API Health"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "schema": [],
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "2b202be0-55e4-49ff-a2bf-8aa77d838024",
+      "name": "Record Health Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "AxS649W1Jsdn5rnj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "n1",
+              "leftValue": "={{ $('Evaluate Health and Outage State').item.json.notify }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "547e7f75-3e67-409c-b5ae-04c0e47ce16e",
+      "name": "Outage Started or Recovered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "aaminabibi2324@gmail.com",
+        "subject": "={{ $('Evaluate Health and Outage State').item.json.Event === 'recovered' ? 'DeployGuard AI – API Recovered' : 'DeployGuard AI – API Unavailable' }}",
+        "emailType": "text",
+        "message": "=Event: {{ $('Evaluate Health and Outage State').item.json.Event }}\nStatus: {{ $('Evaluate Health and Outage State').item.json.Status }}\nDetail: {{ $('Evaluate Health and Outage State').item.json.Detail }}\nOutage since: {{ $('Evaluate Health and Outage State').item.json.outage_since }}\nChecked at: {{ $('Evaluate Health and Outage State').item.json.Timestamp }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c07c3613-c625-4fe0-b3e6-4836584f1224",
+      "name": "Send API Status Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "webhookId": "7655529a-01ac-4d16-b026-ee613d9b9dff",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4ATuzAGRPdchbFdR",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Check FastAPI Health": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Health and Outage State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Health and Outage State": {
+      "main": [
+        [
+          {
+            "node": "Record Health Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Health Status": {
+      "main": [
+        [
+          {
+            "node": "Outage Started or Recovered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outage Started or Recovered?": {
+      "main": [
+        [
+          {
+            "node": "Send API Status Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Hour": {
+      "main": [
+        [
+          {
+            "node": "Check FastAPI Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "5142c35b-3c85-4de7-92cf-c0aebfc69757",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "afdef1895e776afb5b54ad4644e3c44f3bc747dceec7a85223894049de9ef338"
+  },
+  "nodeGroups": [],
+  "id": "FqJbSzm42HyACET0",
+  "tags": []
+}

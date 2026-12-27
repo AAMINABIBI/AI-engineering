@@ -1,0 +1,298 @@
+{
+  "name": "DeployGuard AI – MCP Client",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c0871149-5f89-4685-bc5a-333f9960ef4f",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "files_changed",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "a2",
+              "name": "lines_changed",
+              "value": 1500,
+              "type": "number"
+            },
+            {
+              "id": "a3",
+              "name": "tests_failed",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "a4",
+              "name": "test_coverage",
+              "value": 40,
+              "type": "number"
+            },
+            {
+              "id": "a5",
+              "name": "dev_past_deploys",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "a6",
+              "name": "failures_last_10",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "a7",
+              "name": "day_of_week",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "a8",
+              "name": "deploy_hour",
+              "value": 19,
+              "type": "number"
+            },
+            {
+              "id": "a9",
+              "name": "code_reviewed",
+              "value": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "972dd27f-9449-4208-a7c5-070e5ccb986c",
+      "name": "Deployment Input (edit before running)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://bjbff.app.n8n.cloud/mcp/deployguard-ai-mcp",
+        "authentication": "bearerAuth",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "predict_deployment"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ JSON.stringify({\n  files_changed: $json.files_changed,\n  lines_changed: $json.lines_changed,\n  tests_failed: $json.tests_failed,\n  test_coverage: $json.test_coverage,\n  dev_past_deploys: $json.dev_past_deploys,\n  failures_last_10: $json.failures_last_10,\n  day_of_week: $json.day_of_week,\n  deploy_hour: $json.deploy_hour,\n  code_reviewed: $json.code_reviewed\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5765e449-b28d-4216-b607-d140707572df",
+      "name": "Call predict_deployment (MCP)",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        96
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "0RZHxPb7UJ8fU1oh",
+          "name": "Bearer Auth account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "e2",
+              "name": "error_message",
+              "value": "={{ $json.error?.message || $json.error || \"MCP call failed. Check the MCP Server workflow is published, the bearer credential matches, and the FastAPI tunnel is running.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7cf34d41-06b8-4b45-9bb8-41615709ccc3",
+      "name": "Report MCP Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "risk_percent",
+              "value": "={{ $json.content[0].text[0].risk_percent }}",
+              "type": "number"
+            },
+            {
+              "id": "r2",
+              "name": "predicted_fail",
+              "value": "={{ $json.content[0].text[0].predicted_fail }}",
+              "type": "boolean"
+            },
+            {
+              "id": "r3",
+              "name": "threshold",
+              "value": "={{ $json.content[0].text[0].threshold }}",
+              "type": "number"
+            },
+            {
+              "id": "r4",
+              "name": "risk_category",
+              "value": "={{ $json.content[0].text[0].risk_percent >= 60 ? 'High Risk' : ($json.content[0].text[0].risk_percent >= 30 ? 'Medium Risk' : 'Low Risk') }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "raw_response",
+              "value": "={{ $json.content[0].text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6a2b0b81-6b5b-42bf-b466-babcf7ec9dda",
+      "name": "Process Prediction Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://bjbff.app.n8n.cloud/webhook/deployguard-risk-alert",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  deployment_id: 'DEP-' + $execution.id,\n  files_changed: $('Deployment Input (edit before running)').item.json.files_changed,\n  tests_failed: $('Deployment Input (edit before running)').item.json.tests_failed,\n  test_coverage: $('Deployment Input (edit before running)').item.json.test_coverage,\n  code_reviewed: $('Deployment Input (edit before running)').item.json.code_reviewed,\n  risk_percent: $('Process Prediction Result').item.json.risk_percent,\n  predicted_fail: $('Process Prediction Result').item.json.predicted_fail\n}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "eeeae13c-0970-440a-b81e-a1bf51948f8e",
+      "name": "Send to Risk Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "TgGelKrVsOHY9qTz",
+          "name": "DeployGuard Webhook"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Deployment Input (edit before running)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deployment Input (edit before running)": {
+      "main": [
+        [
+          {
+            "node": "Call predict_deployment (MCP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call predict_deployment (MCP)": {
+      "main": [
+        [
+          {
+            "node": "Process Prediction Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report MCP Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Prediction Result": {
+      "main": [
+        [
+          {
+            "node": "Send to Risk Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "8a553f4b-3c92-4aa8-b468-38317945d7cb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "afdef1895e776afb5b54ad4644e3c44f3bc747dceec7a85223894049de9ef338"
+  },
+  "nodeGroups": [],
+  "id": "5Lv9Q3nAZIJfcgFF",
+  "tags": []
+}

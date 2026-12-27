@@ -1,0 +1,196 @@
+{
+  "name": "DeployGuard AI – Daily Analytics",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "97137ac5-ad79-4224-b1db-11826dc4c363",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0",
+          "mode": "list",
+          "cachedResultName": "DeployGuard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Predictions"
+        },
+        "options": {}
+      },
+      "id": "7c2e7098-65cb-4589-83a2-9e9db7f4d957",
+      "name": "Read Recorded Predictions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "AxS649W1Jsdn5rnj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const since = Date.now() - 24 * 60 * 60 * 1000;\nconst rows = $input.all().map(i => i.json).filter(r => r && r['Timestamp'] && new Date(r['Timestamp']).getTime() >= since);\nlet low = 0, med = 0, high = 0, sum = 0;\nfor (const r of rows) {\n  const risk = Number(r['Failure Risk']);\n  if (isNaN(risk)) continue;\n  sum += risk;\n  if (risk >= 60) high++; else if (risk >= 30) med++; else low++;\n}\nconst total = low + med + high;\nconst avg = total ? Math.round((sum / total) * 100) / 100 : null;\nconst date = new Date().toISOString().slice(0, 10);\nreturn [{ json: {\n  'Report Date': date,\n  'Total Predictions': total,\n  'Low Risk': low,\n  'Medium Risk': med,\n  'High Risk': high,\n  'Average Risk %': avg === null ? 'N/A' : avg,\n  'Generated At': new Date().toISOString()\n} }];"
+      },
+      "id": "7d635d41-30f5-4e7a-849d-32c5f1479b1a",
+      "name": "Calculate Daily Statistics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0",
+          "mode": "list",
+          "cachedResultName": "DeployGuard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Daily Reports"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "schema": [],
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "8138f1bd-fa2b-4c1c-b52c-f8e14250b46b",
+      "name": "Save Report to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "AxS649W1Jsdn5rnj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "aaminabibi2324@gmail.com",
+        "subject": "=DeployGuard AI – Daily Deployment Risk Report {{ $('Calculate Daily Statistics').item.json['Report Date'] }}",
+        "emailType": "text",
+        "message": "=Daily deployment risk summary (last 24 hours)\n\nTotal predictions: {{ $('Calculate Daily Statistics').item.json['Total Predictions'] }}\nLow-risk deployments: {{ $('Calculate Daily Statistics').item.json['Low Risk'] }}\nMedium-risk deployments: {{ $('Calculate Daily Statistics').item.json['Medium Risk'] }}\nHigh-risk deployments: {{ $('Calculate Daily Statistics').item.json['High Risk'] }}\nAverage predicted risk: {{ $('Calculate Daily Statistics').item.json['Average Risk %'] }}\n\nGenerated at: {{ $('Calculate Daily Statistics').item.json['Generated At'] }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "05ddafce-eddb-460a-b5f4-31f35afae89c",
+      "name": "Email Daily Summary",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "webhookId": "9649b3c8-cb19-4485-851c-9263faa7c122",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4ATuzAGRPdchbFdR",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "Read Recorded Predictions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recorded Predictions": {
+      "main": [
+        [
+          {
+            "node": "Calculate Daily Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Daily Statistics": {
+      "main": [
+        [
+          {
+            "node": "Save Report to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Report to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Email Daily Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "70378ba8-4484-4a11-a2d9-2b6923d6d97c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "afdef1895e776afb5b54ad4644e3c44f3bc747dceec7a85223894049de9ef338"
+  },
+  "nodeGroups": [],
+  "id": "xU0iM05UXXiemEuH",
+  "tags": []
+}

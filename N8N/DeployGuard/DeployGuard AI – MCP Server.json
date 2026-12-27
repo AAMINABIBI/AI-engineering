@@ -1,0 +1,75 @@
+{
+  "name": "DeployGuard AI – MCP Server",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "bearerAuth",
+        "path": "deployguard-ai-mcp"
+      },
+      "id": "bc972359-7771-49b4-9f61-954e686d1ba7",
+      "name": "DeployGuard MCP Server",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        112
+      ],
+      "webhookId": "1ce893f9-a7e1-4f33-931b-d61b4a6aacf4",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "0RZHxPb7UJ8fU1oh",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Analyze software deployment information using the trained DeployGuard PyTorch model and return the predicted deployment failure probability (risk_percent, predicted_fail, threshold).",
+        "method": "POST",
+        "url": "https://lifetime-tape-height-burton.trycloudflare.com/predict",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  files_changed: $fromAI('files_changed', 'Number of files changed in the deployment', 'number'),\n  lines_changed: $fromAI('lines_changed', 'Total lines of code changed', 'number'),\n  tests_failed: $fromAI('tests_failed', 'Number of failed tests', 'number'),\n  test_coverage: $fromAI('test_coverage', 'Test coverage percentage (0-100)', 'number'),\n  dev_past_deploys: $fromAI('dev_past_deploys', 'Number of past deployments by the developer', 'number'),\n  failures_last_10: $fromAI('failures_last_10', 'Number of failures in the developer last 10 deployments', 'number'),\n  day_of_week: $fromAI('day_of_week', 'Day of week of deployment as a number (0=Monday ... 6=Sunday, as used in model training)', 'number'),\n  deploy_hour: $fromAI('deploy_hour', 'Hour of day of deployment (0-23)', 'number'),\n  code_reviewed: $fromAI('code_reviewed', 'Whether the code was reviewed: 1 for yes, 0 for no', 'number')\n}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "45628d74-ac5a-499c-9d00-abda0463032d",
+      "name": "predict_deployment",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        80,
+        336
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "predict_deployment": {
+      "ai_tool": [
+        [
+          {
+            "node": "DeployGuard MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "f357c3a5-6e4c-4062-92e3-e85f88cda300",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "afdef1895e776afb5b54ad4644e3c44f3bc747dceec7a85223894049de9ef338"
+  },
+  "nodeGroups": [],
+  "id": "ijYvWhST2sAb2YCo",
+  "tags": []
+}

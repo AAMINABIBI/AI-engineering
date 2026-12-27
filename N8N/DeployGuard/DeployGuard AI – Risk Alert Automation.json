@@ -1,0 +1,462 @@
+{
+  "name": "DeployGuard AI – Risk Alert Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "deployguard-risk-alert",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "c7943f85-6fec-40ec-b85e-d6a24785c8eb",
+      "name": "Receive Prediction",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        48,
+        128
+      ],
+      "webhookId": "2c7f3e4b-ff8b-4d12-8513-6e9c5c255fb5",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "TgGelKrVsOHY9qTz",
+          "name": "DeployGuard Webhook"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json;\nconst required = ['deployment_id','files_changed','tests_failed','test_coverage','code_reviewed','risk_percent','predicted_fail'];\nconst missing = required.filter(k => b[k] === undefined || b[k] === null || b[k] === '');\nconst risk = Number(b.risk_percent);\nconst errors = missing.map(k => 'missing ' + k);\nif (!missing.includes('risk_percent') && (isNaN(risk) || risk < 0 || risk > 100)) errors.push('risk_percent must be a number 0-100');\nif (errors.length) return [{ json: { valid: false, errors } }];\nconst level = risk >= 60 ? 'High Risk' : (risk >= 30 ? 'Medium Risk' : 'Low Risk');\nconst sd = $getWorkflowStaticData('global');\nsd.alerted = sd.alerted || [];\nconst id = String(b.deployment_id);\nconst duplicate = sd.alerted.includes(id);\nconst shouldAlert = level === 'High Risk' && !duplicate;\nif (shouldAlert) { sd.alerted.push(id); if (sd.alerted.length > 1000) sd.alerted.shift(); }\nconst predictedFail = b.predicted_fail === true || b.predicted_fail === 'true';\nreturn [{ json: {\n  valid: true,\n  timestamp: new Date().toISOString(),\n  deployment_id: id,\n  files_changed: Number(b.files_changed),\n  tests_failed: Number(b.tests_failed),\n  test_coverage: Number(b.test_coverage),\n  code_reviewed: Number(b.code_reviewed),\n  risk_percent: risk,\n  predicted_fail: predictedFail,\n  risk_level: level,\n  should_alert: shouldAlert,\n  duplicate_alert: duplicate && level === 'High Risk'\n} }];"
+      },
+      "id": "5b7f4c9a-d9be-4df1-b28d-8ccba3ed6c34",
+      "name": "Validate and Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ecebe31c-d789-40de-bd09-506087627014",
+      "name": "Is Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        496,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "Timestamp",
+              "value": "={{ $json.timestamp }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "Deployment ID",
+              "value": "={{ $json.deployment_id }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "Files Changed",
+              "value": "={{ $json.files_changed }}",
+              "type": "number"
+            },
+            {
+              "id": "r4",
+              "name": "Tests Failed",
+              "value": "={{ $json.tests_failed }}",
+              "type": "number"
+            },
+            {
+              "id": "r5",
+              "name": "Test Coverage",
+              "value": "={{ $json.test_coverage }}",
+              "type": "number"
+            },
+            {
+              "id": "r6",
+              "name": "Code Reviewed",
+              "value": "={{ $json.code_reviewed }}",
+              "type": "number"
+            },
+            {
+              "id": "r7",
+              "name": "Failure Risk",
+              "value": "={{ $json.risk_percent }}",
+              "type": "number"
+            },
+            {
+              "id": "r8",
+              "name": "Predicted Failure",
+              "value": "={{ $json.predicted_fail }}",
+              "type": "string"
+            },
+            {
+              "id": "r9",
+              "name": "Risk Level",
+              "value": "={{ $json.risk_level }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "619ec689-faf6-4f32-9d8e-09e37c45ea75",
+      "name": "Prepare Sheet Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        576,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0",
+          "mode": "list",
+          "cachedResultName": "DeployGuard",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Predictions"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "schema": [],
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "00564323-a2df-40cf-aa8f-168bee96e495",
+      "name": "Save Prediction to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        128
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "AxS649W1Jsdn5rnj",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $('Validate and Normalize').item.json.should_alert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c8abc0e4-fb07-4de9-9fbd-90cccda2fa71",
+      "name": "High Risk and Not Already Alerted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1104,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "aaminabibi2324@gmail.com",
+        "subject": "DeployGuard AI – High Deployment Risk Alert",
+        "emailType": "text",
+        "message": "=Deployment ID: {{ $('Validate and Normalize').item.json.deployment_id }}\nFailure risk: {{ $('Validate and Normalize').item.json.risk_percent }}%\nRisk level: {{ $('Validate and Normalize').item.json.risk_level }}\nPrediction result: {{ $('Validate and Normalize').item.json.predicted_fail ? 'Deployment predicted to FAIL' : 'Deployment predicted to succeed' }}\nTimestamp: {{ $('Validate and Normalize').item.json.timestamp }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "0fc6c7f1-1c16-4168-bf02-54831cc6ba72",
+      "name": "Send High Risk Alert Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        128
+      ],
+      "webhookId": "372fedfd-043e-4915-af3f-d9092620d267",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4ATuzAGRPdchbFdR",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "t1",
+              "name": "status",
+              "value": "recorded_and_alert_sent",
+              "type": "string"
+            },
+            {
+              "id": "t2",
+              "name": "deployment_id",
+              "value": "={{ $('Validate and Normalize').item.json.deployment_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "052111b9-45b8-472f-a52b-9dc255a8401c",
+      "name": "Status: Alert Sent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1552,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "u1",
+              "name": "status",
+              "value": "={{ $('Validate and Normalize').item.json.duplicate_alert ? 'recorded_duplicate_alert_suppressed' : 'recorded_no_alert_needed' }}",
+              "type": "string"
+            },
+            {
+              "id": "u2",
+              "name": "deployment_id",
+              "value": "={{ $('Validate and Normalize').item.json.deployment_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2bc8474c-0dc7-4398-89b0-096b2a371ad7",
+      "name": "Status: Recorded (No Alert)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1328,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "status",
+              "value": "rejected_invalid_input",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "errors",
+              "value": "={{ $json.errors.join(\"; \") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "42b74bb3-2556-42c3-a2e1-13e7ea1cd51d",
+      "name": "Status: Invalid Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        720,
+        128
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive Prediction": {
+      "main": [
+        [
+          {
+            "node": "Validate and Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Normalize": {
+      "main": [
+        [
+          {
+            "node": "Is Input Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Input Valid?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sheet Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status: Invalid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheet Row": {
+      "main": [
+        [
+          {
+            "node": "Save Prediction to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Prediction to Sheet": {
+      "main": [
+        [
+          {
+            "node": "High Risk and Not Already Alerted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Risk and Not Already Alerted?": {
+      "main": [
+        [
+          {
+            "node": "Send High Risk Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status: Recorded (No Alert)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send High Risk Alert Email": {
+      "main": [
+        [
+          {
+            "node": "Status: Alert Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "0fe604b3-f606-4e93-ac5d-40250fecad23",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "afdef1895e776afb5b54ad4644e3c44f3bc747dceec7a85223894049de9ef338"
+  },
+  "nodeGroups": [
+    {
+      "id": "9c5a9958-7d25-41b7-b383-f426fe6038c8",
+      "name": "Record prediction",
+      "nodeIds": [
+        "619ec689-faf6-4f32-9d8e-09e37c45ea75",
+        "00564323-a2df-40cf-aa8f-168bee96e495"
+      ],
+      "description": "Write prediction metadata to Google Sheets"
+    },
+    {
+      "id": "3aa6ad38-6ab4-4efd-86d1-68cbcfa69973",
+      "name": "Alert decision",
+      "nodeIds": [
+        "c8abc0e4-fb07-4de9-9fbd-90cccda2fa71",
+        "0fc6c7f1-1c16-4168-bf02-54831cc6ba72",
+        "052111b9-45b8-472f-a52b-9dc255a8401c",
+        "2bc8474c-0dc7-4398-89b0-096b2a371ad7"
+      ],
+      "description": "Email once per high-risk deployment and return status"
+    }
+  ],
+  "id": "WMR5yaFEcwHY3Ua7",
+  "tags": []
+}
