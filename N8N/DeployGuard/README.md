@@ -4,6 +4,12 @@ Predicts the risk that a software deployment will fail, before it ships.
 
 > **Note:** The dataset is synthetic. This is a learning project, not a tool for real production decisions.
 
+## Live app
+
+**https://deployguard.ai.studio/**
+
+Live predictions need the Colab backend to be running. If the API shows offline, the demo is paused.
+
 ## How it works
 
 ```mermaid
@@ -30,8 +36,9 @@ The risk score comes from the trained model. The code review and chat answers co
 
 5,000 synthetic deployments, about 35% failed. The patterns were written into the data generator, so the charts show those patterns, not real-world findings.
 
+File: [`deployguard_dataset.csv`](model/deployguard_dataset.csv)
+
 Features: files changed, lines changed, failed tests, test coverage, past deployments, failures in last 10, day of week, deploy hour, code reviewed.
-|
 
 ## Run it
 
@@ -43,6 +50,10 @@ Features: files changed, lines changed, failed tests, test coverage, past deploy
 
 - The tunnel URL changes whenever Colab restarts, so this is a demo setup, not permanent hosting.
 - The model has only seen synthetic data.
+
+## Results log
+
+[DeployGuard Google Sheet](https://docs.google.com/spreadsheets/d/1NHa8TjEi10gm2l2LzgBS_wDhzFuJ9VpJoryb7YorO_0/edit?usp=sharing): predictions recorded by the n8n workflows.
 
 ## Author
 
