@@ -11,7 +11,7 @@ A hands-on learning repository covering **Machine Learning**, **Deep Learning**,
 | [`GENAI/`](./GENAI) | LLM basics, prompt engineering, streaming, structured JSON output, Pydantic validation |
 | [`LANGGRAPH/`](./LANGGRAPH) | LangGraph agents: tool calling, memory, streaming |
 | [`N8N/`](./N8N) | No-code AI workflows built with n8n |
-| N8N/DeployGuard | Predicts deployment failure risk: PyTorch model, FastAPI, n8n alerts and a web app | [Live app](https://deployguard.ai.studio/) |
+| [`N8N`](./DeployGuard) | Predicts deployment failure risk: PyTorch model, FastAPI, n8n alerts and a web app | [Live app](https://deployguard.ai.studio/) |
 
 ## ⭐ Highlights
 
